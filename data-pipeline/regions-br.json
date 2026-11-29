@@ -27,7 +27,7 @@
     },
     {
       "id": "sp-campinas",
-      "name": "Campinas, Jundiaí e Circuito das Águas",
+      "name": "São Paulo — Campinas, Jundiaí e Circuito das Águas",
       "state": "SP",
       "macroRegion": "Sudeste",
       "source": "sudeste",
@@ -36,7 +36,7 @@
     },
     {
       "id": "sp-vale-litoral",
-      "name": "Vale do Paraíba, Serra da Mantiqueira e Litoral Norte",
+      "name": "São Paulo — Vale do Paraíba, Mantiqueira e Litoral Norte",
       "state": "SP",
       "macroRegion": "Sudeste",
       "source": "sudeste",
@@ -45,7 +45,7 @@
     },
     {
       "id": "sp-litoral-sul",
-      "name": "Baixada Santista e Vale do Ribeira",
+      "name": "São Paulo — Baixada Santista e Vale do Ribeira",
       "state": "SP",
       "macroRegion": "Sudeste",
       "source": "sudeste",
@@ -54,21 +54,21 @@
     },
     {
       "id": "sp-sorocaba",
-      "name": "Sorocaba e Sudoeste Paulista",
+      "name": "São Paulo — Sorocaba e Sudoeste Paulista",
       "state": "SP",
       "macroRegion": "Sudeste",
       "source": "sudeste",
-      "bbox": [-48.60, -24.20, -47.05, -23.10],
-      "cities": ["Sorocaba", "Itu", "Salto", "Itapetininga", "Tatuí", "Boituva", "Piedade"]
+      "bbox": [-49.55, -24.70, -47.05, -22.90],
+      "cities": ["Sorocaba", "Itu", "Salto", "Itapetininga", "Tatuí", "Boituva", "Itapeva", "Avaré", "Botucatu"]
     },
     {
       "id": "sp-interior",
-      "name": "Ribeirão Preto, Bauru e Interior Paulista",
+      "name": "São Paulo — Ribeirão Preto, Bauru, Rio Preto e Oeste",
       "state": "SP",
       "macroRegion": "Sudeste",
       "source": "sudeste",
-      "bbox": [-51.50, -22.80, -47.20, -20.10],
-      "cities": ["Ribeirão Preto", "Bauru", "São José do Rio Preto", "Araraquara", "São Carlos", "Franca", "Marília", "Presidente Prudente", "Araçatuba"]
+      "bbox": [-53.15, -23.15, -47.15, -19.75],
+      "cities": ["Ribeirão Preto", "Bauru", "São José do Rio Preto", "Araraquara", "São Carlos", "Franca", "Marília", "Presidente Prudente", "Araçatuba", "Barretos"]
     },
     {
       "id": "rj",
@@ -77,16 +77,25 @@
       "macroRegion": "Sudeste",
       "source": "sudeste",
       "bbox": [-44.95, -23.40, -40.90, -20.75],
-      "cities": ["Rio de Janeiro", "Niterói", "Petrópolis", "Teresópolis", "Angra dos Reis", "Paraty", "Cabo Frio", "Búzios", "Volta Redonda", "Resende", "Campos dos Goytacazes", "Macaé"]
+      "cities": ["Rio de Janeiro", "Niterói", "São Gonçalo", "Duque de Caxias", "Nova Iguaçu", "Petrópolis", "Teresópolis", "Angra dos Reis", "Paraty", "Cabo Frio", "Búzios", "Volta Redonda", "Resende", "Campos dos Goytacazes", "Macaé"]
     },
     {
       "id": "mg-sul-bh",
-      "name": "Minas Gerais — BH, Sul de Minas e Serra da Canastra",
+      "name": "Minas Gerais — BH, Sul de Minas, Zona da Mata e Canastra",
       "state": "MG",
       "macroRegion": "Sudeste",
       "source": "sudeste",
-      "bbox": [-47.30, -22.95, -42.50, -19.30],
-      "cities": ["Belo Horizonte", "Contagem", "Betim", "Ouro Preto", "Mariana", "Tiradentes", "São João del-Rei", "Poços de Caldas", "Pouso Alegre", "Varginha", "Juiz de Fora", "Capitólio"]
+      "bbox": [-47.30, -22.95, -41.50, -19.20],
+      "cities": ["Belo Horizonte", "Contagem", "Betim", "Ouro Preto", "Mariana", "Tiradentes", "São João del-Rei", "Poços de Caldas", "Pouso Alegre", "Varginha", "Juiz de Fora", "Capitólio", "Divinópolis", "Ipatinga"]
+    },
+    {
+      "id": "mg-norte-triangulo",
+      "name": "Minas Gerais — Triângulo Mineiro, Norte e Jequitinhonha",
+      "state": "MG",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-51.10, -20.30, -39.80, -14.20],
+      "cities": ["Uberlândia", "Uberaba", "Patos de Minas", "Araguari", "Montes Claros", "Governador Valadares", "Teófilo Otoni", "Diamantina", "Curvelo", "Paracatu"]
     },
     {
       "id": "es",
@@ -95,52 +104,142 @@
       "macroRegion": "Sudeste",
       "source": "sudeste",
       "bbox": [-41.90, -21.35, -39.60, -17.85],
-      "cities": ["Vitória", "Vila Velha", "Serra", "Cariacica", "Guarapari", "Domingos Martins", "Cachoeiro de Itapemirim", "Linhares"]
+      "cities": ["Vitória", "Vila Velha", "Serra", "Cariacica", "Guarapari", "Domingos Martins", "Cachoeiro de Itapemirim", "Linhares", "Colatina", "São Mateus"]
     },
     {
       "id": "pr",
-      "name": "Paraná (Curitiba, Litoral e Interior)",
+      "name": "Paraná (Estado Completo)",
       "state": "PR",
       "macroRegion": "Sul",
       "source": "sul",
       "bbox": [-54.65, -26.75, -48.00, -22.50],
-      "cities": ["Curitiba", "Londrina", "Maringá", "Foz do Iguaçu", "Ponta Grossa", "Cascavel", "Paranaguá", "Morretes", "Guaratuba"]
+      "cities": ["Curitiba", "Londrina", "Maringá", "Foz do Iguaçu", "Ponta Grossa", "Cascavel", "São José dos Pinhais", "Guarapuava", "Paranaguá", "Morretes", "Toledo"]
     },
     {
       "id": "sc",
-      "name": "Santa Catarina (Florianópolis, Serra do Rio do Rastro e Vale)",
+      "name": "Santa Catarina (Estado Completo)",
       "state": "SC",
       "macroRegion": "Sul",
       "source": "sul",
       "bbox": [-53.85, -29.40, -48.30, -25.95],
-      "cities": ["Florianópolis", "Joinville", "Blumenau", "Balneário Camboriú", "Itajaí", "Urubici", "Lages", "Bom Jardim da Serra", "Chapecó", "Criciúma"]
+      "cities": ["Florianópolis", "Joinville", "Blumenau", "São José", "Balneário Camboriú", "Itajaí", "Chapecó", "Criciúma", "Lages", "Urubici", "Bom Jardim da Serra", "Jaraguá do Sul"]
     },
     {
       "id": "rs",
-      "name": "Rio Grande do Sul (Porto Alegre e Serra Gaúcha)",
+      "name": "Rio Grande do Sul (Estado Completo)",
       "state": "RS",
       "macroRegion": "Sul",
       "source": "sul",
       "bbox": [-57.65, -33.75, -49.65, -27.05],
-      "cities": ["Porto Alegre", "Caxias do Sul", "Gramado", "Canela", "Bento Gonçalves", "Cambará do Sul", "Pelotas", "Passo Fundo", "Santa Maria"]
+      "cities": ["Porto Alegre", "Caxias do Sul", "Canoas", "Pelotas", "Santa Maria", "Gramado", "Canela", "Bento Gonçalves", "Cambará do Sul", "Passo Fundo", "Novo Hamburgo", "Rio Grande", "Uruguaiana"]
     },
     {
       "id": "df-go",
-      "name": "Distrito Federal, Goiânia e Chapada dos Veadeiros",
+      "name": "Distrito Federal e Goiás (Completo)",
       "state": "DF/GO",
       "macroRegion": "Centro-Oeste",
       "source": "centro-oeste",
-      "bbox": [-50.50, -18.50, -46.80, -13.50],
-      "cities": ["Brasília", "Goiânia", "Anápolis", "Pirenópolis", "Alto Paraíso de Goiás", "Caldas Novas", "Rio Verde"]
+      "bbox": [-53.25, -19.50, -45.90, -12.35],
+      "cities": ["Brasília", "Goiânia", "Aparecida de Goiânia", "Anápolis", "Rio Verde", "Luziânia", "Pirenópolis", "Alto Paraíso de Goiás", "Caldas Novas", "Catalão", "Itumbiara"]
     },
     {
-      "id": "ba-salvador-chapada",
-      "name": "Bahia — Salvador, Litoral e Chapada Diamantina",
+      "id": "ms",
+      "name": "Mato Grosso do Sul (Estado Completo)",
+      "state": "MS",
+      "macroRegion": "Centro-Oeste",
+      "source": "centro-oeste",
+      "bbox": [-58.20, -24.10, -50.90, -17.15],
+      "cities": ["Campo Grande", "Dourados", "Três Lagoas", "Corumbá", "Bonito", "Ponta Porã", "Aquidauana", "Coxim"]
+    },
+    {
+      "id": "mt",
+      "name": "Mato Grosso (Estado Completo)",
+      "state": "MT",
+      "macroRegion": "Centro-Oeste",
+      "source": "centro-oeste",
+      "bbox": [-61.65, -18.05, -50.20, -7.30],
+      "cities": ["Cuiabá", "Várzea Grande", "Rondonópolis", "Sinop", "Chapada dos Guimarães", "Tangará da Serra", "Cáceres", "Sorriso", "Lucas do Rio Verde", "Barra do Garças"]
+    },
+    {
+      "id": "ba",
+      "name": "Bahia (Estado Completo)",
       "state": "BA",
       "macroRegion": "Nordeste",
       "source": "nordeste",
-      "bbox": [-42.50, -15.50, -37.80, -11.50],
-      "cities": ["Salvador", "Feira de Santana", "Lauro de Freitas", "Camaçari", "Lençóis", "Palmeiras", "Ilhéus", "Itacaré"]
+      "bbox": [-46.65, -18.35, -37.30, -8.50],
+      "cities": ["Salvador", "Feira de Santana", "Vitória da Conquista", "Camaçari", "Juazeiro", "Itabuna", "Ilhéus", "Porto Seguro", "Lençóis", "Barreiras", "Teixeira de Freitas", "Paulo Afonso"]
+    },
+    {
+      "id": "se-al",
+      "name": "Sergipe e Alagoas (Completos)",
+      "state": "SE/AL",
+      "macroRegion": "Nordeste",
+      "source": "nordeste",
+      "bbox": [-38.30, -11.60, -35.10, -8.80],
+      "cities": ["Aracaju", "Maceió", "Arapiraca", "Nossa Senhora do Socorro", "Lagarto", "Itabaiana", "Penedo", "Maragogi", "Canindé de São Francisco"]
+    },
+    {
+      "id": "pe-pb",
+      "name": "Pernambuco e Paraíba (Completos)",
+      "state": "PE/PB",
+      "macroRegion": "Nordeste",
+      "source": "nordeste",
+      "bbox": [-41.40, -9.50, -34.75, -6.00],
+      "cities": ["Recife", "João Pessoa", "Jaboatão dos Guararapes", "Olinda", "Caruaru", "Campina Grande", "Petrolina", "Garanhuns", "Patos", "Cabedelo"]
+    },
+    {
+      "id": "rn-ce",
+      "name": "Rio Grande do Norte e Ceará (Completos)",
+      "state": "RN/CE",
+      "macroRegion": "Nordeste",
+      "source": "nordeste",
+      "bbox": [-41.45, -7.90, -34.95, -2.75],
+      "cities": ["Fortaleza", "Natal", "Caucaia", "Juazeiro do Norte", "Mossoró", "Parnamirim", "Sobral", "Crato", "Jericoacoara", "Caicó"]
+    },
+    {
+      "id": "pi-ma",
+      "name": "Piauí e Maranhão (Completos)",
+      "state": "PI/MA",
+      "macroRegion": "Nordeste",
+      "source": "nordeste",
+      "bbox": [-48.75, -10.95, -40.35, -1.00],
+      "cities": ["Teresina", "São Luís", "Imperatriz", "Parnaíba", "Timon", "Caxias", "Picos", "Floriano", "Barreirinhas", "Carolina"]
+    },
+    {
+      "id": "pa-ap",
+      "name": "Pará e Amapá (Completos)",
+      "state": "PA/AP",
+      "macroRegion": "Norte",
+      "source": "norte",
+      "bbox": [-58.95, -9.85, -46.00, 4.45],
+      "cities": ["Belém", "Macapá", "Ananindeua", "Santarém", "Marabá", "Parauapebas", "Castanhal", "Altamira", "Santana", "Oiapoque"]
+    },
+    {
+      "id": "am-rr",
+      "name": "Amazonas e Roraima (Completos)",
+      "state": "AM/RR",
+      "macroRegion": "Norte",
+      "source": "norte",
+      "bbox": [-73.80, -9.85, -56.05, 5.30],
+      "cities": ["Manaus", "Boa Vista", "Parintins", "Itacoatiara", "Manacapuru", "Tefé", "Tabatinga", "Humaitá", "Rorainópolis"]
+    },
+    {
+      "id": "ro-ac",
+      "name": "Rondônia e Acre (Completos)",
+      "state": "RO/AC",
+      "macroRegion": "Norte",
+      "source": "norte",
+      "bbox": [-74.00, -13.70, -59.75, -7.10],
+      "cities": ["Porto Velho", "Rio Branco", "Ji-Paraná", "Ariquemes", "Vilhena", "Cacoal", "Cruzeiro do Sul", "Brasiléia"]
+    },
+    {
+      "id": "to",
+      "name": "Tocantins (Estado Completo)",
+      "state": "TO",
+      "macroRegion": "Norte",
+      "source": "norte",
+      "bbox": [-50.75, -13.50, -45.70, -5.15],
+      "cities": ["Palmas", "Araguaína", "Gurupi", "Porto Nacional", "Paraíso do Tocantins", "Mateiros", "Ponte Alta do Tocantins"]
     }
   ]
 }

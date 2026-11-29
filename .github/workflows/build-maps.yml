@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       regions:
-        description: 'IDs das regiões separados por espaço (ex: "sp-campinas sp-vale-litoral rj" ou "--all")'
+        description: 'IDs separados por espaço ou "--all" para todo o Brasil (26 regiões / 27 estados)'
         required: true
-        default: 'sp-campinas sp-vale-litoral sp-litoral-sul'
+        default: '--all'
       release_tag:
         description: 'Tag da Release no GitHub (vazio = reutiliza a última Release ou cria mapas-AAAA-MM-DD)'
         required: false
@@ -16,16 +16,15 @@ permissions:
   contents: write
 
 jobs:
-  build-maps:
+  plan:
+    name: Planejar lotes paralelos
     runs-on: ubuntu-24.04
+    outputs:
+      batches: ${{ steps.plan.outputs.batches }}
+      target_repo: ${{ steps.rel.outputs.target_repo }}
+      tag: ${{ steps.rel.outputs.tag }}
     steps:
-      - name: Checkout do repositório
-        uses: actions/checkout@v4
-
-      - name: Liberar espaço em disco no runner
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h
+      - uses: actions/checkout@v4
 
       - name: Descobrir tag da Release alvo
         id: rel
@@ -46,24 +45,192 @@ jobs:
           fi
           echo "target_repo=$TARGET_REPO" >> "$GITHUB_OUTPUT"
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Release alvo: $TAG em $TARGET_REPO"
 
-      - name: Compilar regiões selecionadas e mesclar catalog.json
+      - name: Agrupar regiões em lotes paralelos por fonte Geofabrik
+        id: plan
+        run: |
+          python3 - "${{ inputs.regions }}" <<'PY'
+          import json, os, sys
+          raw = sys.argv[1].strip()
+          with open("data-pipeline/regions-br.json", encoding="utf-8") as f:
+              spec = json.load(f)["regions"]
+          by_id = {r["id"]: r for r in spec}
+          if raw == "--all" or not raw:
+              selected = [r["id"] for r in spec]
+          else:
+              selected = [x for x in raw.split() if x in by_id]
+          if not selected:
+              raise SystemExit(f"Nenhuma região válida em: {raw}")
+
+          # Agrupa por source (sudeste, sul, centro-oeste, nordeste, norte) e divide lotes com até 5 regiões por máquina
+          by_source = {}
+          for rid in selected:
+              src = by_id[rid]["source"]
+              by_source.setdefault(src, []).append(rid)
+
+          batches = []
+          for src, rids in by_source.items():
+              for i in range(0, len(rids), 5):
+                  chunk = rids[i:i+5]
+                  batches.append({"name": f"{src}-{i//5 + 1}", "regions": " ".join(chunk)})
+
+          out_json = json.dumps(batches)
+          print("Lotes paralelos:", out_json)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"batches={out_json}\n")
+          PY
+
+  build-batch:
+    name: Compilar (${{ matrix.batch.name }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        batch: ${{ fromJson(needs.plan.outputs.batches) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Liberar espaço em disco no runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Compilar regiões do lote (${{ matrix.batch.regions }})
         env:
           JAVA_MEM: -Xmx5g
-          RELEASE_TAG: ${{ steps.rel.outputs.tag }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: |
           cd data-pipeline
           chmod +x *.sh
-          ./build-batch.sh ${{ inputs.regions }}
+          for ID in ${{ matrix.batch.regions }}; do
+            INFO=$(python3 - "regions-br.json" "$ID" <<'PY'
+          import json, sys
+          with open(sys.argv[1], encoding="utf-8") as f:
+              data = json.load(f)
+          reg = next(r for r in data["regions"] if r["id"] == sys.argv[2])
+          url = data["sources"][reg["source"]]
+          bbox = ",".join(str(x) for x in reg["bbox"])
+          print(f"{url}|{bbox}")
+          PY
+            )
+            URL="${INFO%%|*}"
+            BBOX="${INFO##*|}"
+            ./build-region.sh "$ID" "$URL" "$BBOX"
+            rm -rf "work/$ID"
+          done
 
-      - name: Publicar arquivos e catalog.json no GitHub Releases
+      - name: Enviar binários do lote para a Release e salvar manifests
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
-          TARGET_REPO: ${{ steps.rel.outputs.target_repo }}
-          TAG: ${{ steps.rel.outputs.tag }}
+          TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
+          TAG: ${{ needs.plan.outputs.tag }}
         run: |
           if ! gh release view "$TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --notes "Pacotes regionais gerados automaticamente na nuvem."
+            gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --notes "Pacotes regionais do Brasil gerados automaticamente na nuvem." || true
           fi
-          gh release upload "$TAG" data-pipeline/out/release/* --repo "$TARGET_REPO" --clobber
+          mkdir -p manifests-out
+          for ID in ${{ matrix.batch.regions }}; do
+            cp "data-pipeline/out/$ID/manifest.json" "manifests-out/$ID.manifest.json"
+            for F in render.pmtiles routing.tar search.sqlite cameras.sqlite; do
+              cp "data-pipeline/out/$ID/$F" "data-pipeline/out/$ID/$ID.$F"
+              gh release upload "$TAG" "data-pipeline/out/$ID/$ID.$F" --repo "$TARGET_REPO" --clobber
+              rm -f "data-pipeline/out/$ID/$ID.$F"
+            done
+          done
+
+      - name: Salvar manifests do lote como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifests-${{ matrix.batch.name }}
+          path: manifests-out/*.manifest.json
+
+  publish-catalog:
+    name: Gerar e Publicar catalog.json Unificado
+    needs: [plan, build-batch]
+    if: always() && needs.build-batch.result == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Baixar manifests de todos os lotes paralelos
+        uses: actions/download-artifact@v4
+        with:
+          path: all-manifests
+          pattern: manifests-*
+          merge-multiple: true
+
+      - name: Montar estrutura out/<id>/manifest.json e gerar catalog.json
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          python3 - "$RELEASE_TAG" <<'PY'
+          import glob, json, os, sys, urllib.request
+
+          tag = sys.argv[1]
+          base_url = f"https://github.com/francivaldo-alves/gps-moto-mapas/releases/download/{tag}/"
+          with open("data-pipeline/regions-br.json", encoding="utf-8") as f:
+              spec = json.load(f)["regions"]
+          spec_by_id = {r["id"]: r for r in spec}
+          order_index = {r["id"]: idx for idx, r in enumerate(spec)}
+
+          existing_by_id = {}
+          try:
+              req = urllib.request.Request(
+                  "https://github.com/francivaldo-alves/gps-moto-mapas/releases/latest/download/catalog.json",
+                  headers={"User-Agent": "GPSMoto-CatalogBuilder/1.0"},
+              )
+              with urllib.request.urlopen(req, timeout=10) as resp:
+                  prev = json.loads(resp.read().decode("utf-8"))
+                  for r in prev.get("regions", []):
+                      if r.get("id"):
+                          existing_by_id[r["id"]] = r
+          except Exception as e:
+              print("Sem catalog anterior:", e)
+
+          for mf in sorted(glob.glob("all-manifests/*.manifest.json")):
+              with open(mf, encoding="utf-8") as f:
+                  manifest = json.load(f)
+              rid = manifest["regionId"]
+              meta = spec_by_id.get(rid, {})
+              existing_by_id[rid] = {
+                  "id": rid,
+                  "name": meta.get("name", rid.upper()),
+                  "state": meta.get("state"),
+                  "macroRegion": meta.get("macroRegion", "Brasil"),
+                  "osmDate": manifest.get("osmDate", "")[:10],
+                  "bbox": meta.get("bbox", [0, 0, 0, 0]),
+                  "cities": meta.get("cities", []),
+                  "files": [
+                      {
+                          "name": fi["name"],
+                          "url": f"{rid}.{fi['name']}",
+                          "size": fi["size"],
+                          "sha256": fi["sha256"],
+                      }
+                      for fi in manifest.get("files", [])
+                  ],
+              }
+
+          catalog_regions = sorted(
+              existing_by_id.values(),
+              key=lambda r: (order_index.get(r["id"], 999), r["id"]),
+          )
+          catalog = {
+              "schemaVersion": 1,
+              "release": tag,
+              "baseUrl": base_url,
+              "regions": catalog_regions,
+          }
+          with open("catalog.json", "w", encoding="utf-8") as f:
+              json.dump(catalog, f, ensure_ascii=False, indent=2)
+          print(f"catalog.json gerado com {len(catalog_regions)} regiões!")
+          PY
+
+      - name: Publicar catalog.json na Release
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          gh release upload "$TAG" catalog.json --repo "$TARGET_REPO" --clobber
