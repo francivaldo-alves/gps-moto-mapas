@@ -117,7 +117,7 @@ jobs:
             URL="${INFO%%|*}"
             BBOX="${INFO##*|}"
             ./build-region.sh "$ID" "$URL" "$BBOX"
-            rm -rf "work/$ID"
+            sudo rm -rf "work/$ID" || true
           done
 
       - name: Enviar binários do lote para a Release e salvar manifests
