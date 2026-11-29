@@ -18,14 +18,22 @@ PLANETILER=ghcr.io/onthegomap/planetiler:latest
 OSMIUM=stefda/osmium-tool:latest
 JAVA_MEM=${JAVA_MEM:--Xmx3g}   # WSL com 5 GB; aumente para regioes grandes
 
-# 1. Download do PBF (cache; o mtime vem do Last-Modified do Geofabrik)
+# 1. Download do PBF (cache; o mtime vem do Last-Modified; tenta openstreetmap.fr e fallback geofabrik.de)
 PBF=$CACHE/$(basename "$URL")
 if [[ -s $PBF ]]; then echo "[1/6] PBF ja baixado: $PBF"
 else
   echo "[1/6] Baixando $URL"
-  curl -4 -fL -R --retry 8 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
+  if ! curl -4 -fL -R --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 \
     -A "GPSMoto-MapBuilder/1.0 (+https://github.com/francivaldo-alves/gps-moto-mapas)" \
-    -o "$PBF.part" "$URL"
+    -o "$PBF.part" "$URL"; then
+    ALT_URL=$(echo "$URL" | sed -e 's|download.openstreetmap.fr/extracts|download.geofabrik.de|' \
+      -e 's|southeast-latest|sudeste-latest|' -e 's|south-latest|sul-latest|' \
+      -e 's|central-west-latest|centro-oeste-latest|' -e 's|northeast-latest|nordeste-latest|' \
+      -e 's|north-latest|norte-latest|')
+    echo "[1/6] Tentando mirror alternativo: $ALT_URL"
+    curl -4 -fL -R --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
+      -A "GPSMoto-MapBuilder/1.0" -o "$PBF.part" "$ALT_URL"
+  fi
   mv "$PBF.part" "$PBF"
 fi
 OSM_DATE=$(date -u -r "$PBF" +%Y-%m-%dT%H:%M:%SZ)

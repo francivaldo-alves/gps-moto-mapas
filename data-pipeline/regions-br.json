@@ -1,10 +1,10 @@
 {
   "sources": {
-    "sudeste": "https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf",
-    "sul": "https://download.geofabrik.de/south-america/brazil/sul-latest.osm.pbf",
-    "centro-oeste": "https://download.geofabrik.de/south-america/brazil/centro-oeste-latest.osm.pbf",
-    "nordeste": "https://download.geofabrik.de/south-america/brazil/nordeste-latest.osm.pbf",
-    "norte": "https://download.geofabrik.de/south-america/brazil/norte-latest.osm.pbf"
+    "sudeste": "https://download.openstreetmap.fr/extracts/south-america/brazil/southeast-latest.osm.pbf",
+    "sul": "https://download.openstreetmap.fr/extracts/south-america/brazil/south-latest.osm.pbf",
+    "centro-oeste": "https://download.openstreetmap.fr/extracts/south-america/brazil/central-west-latest.osm.pbf",
+    "nordeste": "https://download.openstreetmap.fr/extracts/south-america/brazil/northeast-latest.osm.pbf",
+    "norte": "https://download.openstreetmap.fr/extracts/south-america/brazil/north-latest.osm.pbf"
   },
   "regions": [
     {
