@@ -1,0 +1,146 @@
+{
+  "sources": {
+    "sudeste": "https://download.geofabrik.de/south-america/brazil/sudeste-latest.osm.pbf",
+    "sul": "https://download.geofabrik.de/south-america/brazil/sul-latest.osm.pbf",
+    "centro-oeste": "https://download.geofabrik.de/south-america/brazil/centro-oeste-latest.osm.pbf",
+    "nordeste": "https://download.geofabrik.de/south-america/brazil/nordeste-latest.osm.pbf",
+    "norte": "https://download.geofabrik.de/south-america/brazil/norte-latest.osm.pbf"
+  },
+  "regions": [
+    {
+      "id": "vgp",
+      "name": "Vargem Grande Paulista e Entorno",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-47.15, -23.72, -46.85, -23.48],
+      "cities": ["Vargem Grande Paulista", "Cotia", "São Roque", "Ibiúna", "Itapevi"]
+    },
+    {
+      "id": "gsp",
+      "name": "Grande São Paulo (RMSP)",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-47.25, -24.05, -46.25, -23.25],
+      "cities": ["São Paulo", "Guarulhos", "São Bernardo do Campo", "Santo André", "Osasco", "Barueri", "Cotia", "Mogi das Cruzes", "Suzano", "Diadema", "Mauá", "Vargem Grande Paulista"]
+    },
+    {
+      "id": "sp-campinas",
+      "name": "Campinas, Jundiaí e Circuito das Águas",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-47.55, -23.35, -46.35, -22.30],
+      "cities": ["Campinas", "Jundiaí", "Piracicaba", "Americana", "Limeira", "Indaiatuba", "Bragança Paulista", "Atibaia", "Serra Negra", "Socorro", "Águas de Lindóia"]
+    },
+    {
+      "id": "sp-vale-litoral",
+      "name": "Vale do Paraíba, Serra da Mantiqueira e Litoral Norte",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-46.30, -23.95, -44.60, -22.40],
+      "cities": ["São José dos Campos", "Taubaté", "Campos do Jordão", "Caraguatatuba", "Ubatuba", "São Sebastião", "Ilhabela", "Guaratinguetá", "Aparecida"]
+    },
+    {
+      "id": "sp-litoral-sul",
+      "name": "Baixada Santista e Vale do Ribeira",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-48.10, -24.75, -45.95, -23.75],
+      "cities": ["Santos", "São Vicente", "Guarujá", "Praia Grande", "Bertioga", "Itanhaém", "Peruíbe", "Registro"]
+    },
+    {
+      "id": "sp-sorocaba",
+      "name": "Sorocaba e Sudoeste Paulista",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-48.60, -24.20, -47.05, -23.10],
+      "cities": ["Sorocaba", "Itu", "Salto", "Itapetininga", "Tatuí", "Boituva", "Piedade"]
+    },
+    {
+      "id": "sp-interior",
+      "name": "Ribeirão Preto, Bauru e Interior Paulista",
+      "state": "SP",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-51.50, -22.80, -47.20, -20.10],
+      "cities": ["Ribeirão Preto", "Bauru", "São José do Rio Preto", "Araraquara", "São Carlos", "Franca", "Marília", "Presidente Prudente", "Araçatuba"]
+    },
+    {
+      "id": "rj",
+      "name": "Rio de Janeiro (Estado Completo)",
+      "state": "RJ",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-44.95, -23.40, -40.90, -20.75],
+      "cities": ["Rio de Janeiro", "Niterói", "Petrópolis", "Teresópolis", "Angra dos Reis", "Paraty", "Cabo Frio", "Búzios", "Volta Redonda", "Resende", "Campos dos Goytacazes", "Macaé"]
+    },
+    {
+      "id": "mg-sul-bh",
+      "name": "Minas Gerais — BH, Sul de Minas e Serra da Canastra",
+      "state": "MG",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-47.30, -22.95, -42.50, -19.30],
+      "cities": ["Belo Horizonte", "Contagem", "Betim", "Ouro Preto", "Mariana", "Tiradentes", "São João del-Rei", "Poços de Caldas", "Pouso Alegre", "Varginha", "Juiz de Fora", "Capitólio"]
+    },
+    {
+      "id": "es",
+      "name": "Espírito Santo (Estado Completo)",
+      "state": "ES",
+      "macroRegion": "Sudeste",
+      "source": "sudeste",
+      "bbox": [-41.90, -21.35, -39.60, -17.85],
+      "cities": ["Vitória", "Vila Velha", "Serra", "Cariacica", "Guarapari", "Domingos Martins", "Cachoeiro de Itapemirim", "Linhares"]
+    },
+    {
+      "id": "pr",
+      "name": "Paraná (Curitiba, Litoral e Interior)",
+      "state": "PR",
+      "macroRegion": "Sul",
+      "source": "sul",
+      "bbox": [-54.65, -26.75, -48.00, -22.50],
+      "cities": ["Curitiba", "Londrina", "Maringá", "Foz do Iguaçu", "Ponta Grossa", "Cascavel", "Paranaguá", "Morretes", "Guaratuba"]
+    },
+    {
+      "id": "sc",
+      "name": "Santa Catarina (Florianópolis, Serra do Rio do Rastro e Vale)",
+      "state": "SC",
+      "macroRegion": "Sul",
+      "source": "sul",
+      "bbox": [-53.85, -29.40, -48.30, -25.95],
+      "cities": ["Florianópolis", "Joinville", "Blumenau", "Balneário Camboriú", "Itajaí", "Urubici", "Lages", "Bom Jardim da Serra", "Chapecó", "Criciúma"]
+    },
+    {
+      "id": "rs",
+      "name": "Rio Grande do Sul (Porto Alegre e Serra Gaúcha)",
+      "state": "RS",
+      "macroRegion": "Sul",
+      "source": "sul",
+      "bbox": [-57.65, -33.75, -49.65, -27.05],
+      "cities": ["Porto Alegre", "Caxias do Sul", "Gramado", "Canela", "Bento Gonçalves", "Cambará do Sul", "Pelotas", "Passo Fundo", "Santa Maria"]
+    },
+    {
+      "id": "df-go",
+      "name": "Distrito Federal, Goiânia e Chapada dos Veadeiros",
+      "state": "DF/GO",
+      "macroRegion": "Centro-Oeste",
+      "source": "centro-oeste",
+      "bbox": [-50.50, -18.50, -46.80, -13.50],
+      "cities": ["Brasília", "Goiânia", "Anápolis", "Pirenópolis", "Alto Paraíso de Goiás", "Caldas Novas", "Rio Verde"]
+    },
+    {
+      "id": "ba-salvador-chapada",
+      "name": "Bahia — Salvador, Litoral e Chapada Diamantina",
+      "state": "BA",
+      "macroRegion": "Nordeste",
+      "source": "nordeste",
+      "bbox": [-42.50, -15.50, -37.80, -11.50],
+      "cities": ["Salvador", "Feira de Santana", "Lauro de Freitas", "Camaçari", "Lençóis", "Palmeiras", "Ilhéus", "Itacaré"]
+    }
+  ]
+}

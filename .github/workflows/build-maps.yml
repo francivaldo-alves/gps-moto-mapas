@@ -1,0 +1,56 @@
+name: Gerar Mapas Off-line (Valhalla + PMTiles + SQLite)
+
+on:
+  workflow_dispatch:
+    inputs:
+      regions:
+        description: 'IDs das regiões separados por espaço (ex: "vgp gsp sp-campinas rj" ou "--all")'
+        required: true
+        default: 'vgp gsp sp-campinas sp-vale-litoral rj'
+      release_tag:
+        description: 'Tag da Release no GitHub (ex: mapas-2026-11-29)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-maps:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Liberar espaço em disco no runner
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Compilar regiões selecionadas
+        env:
+          JAVA_MEM: -Xmx5g
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          cd data-pipeline
+          chmod +x *.sh
+          ./build-batch.sh ${{ inputs.regions }}
+
+      - name: Publicar arquivos e catalog.json no GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          MAPAS_REPO: francivaldo-alves/gps-moto-mapas
+        run: |
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG="mapas-$(date -u +%Y-%m-%d)"
+          fi
+          TARGET_REPO="${{ github.repository }}"
+          if gh repo view "$MAPAS_REPO" >/dev/null 2>&1; then
+            TARGET_REPO="$MAPAS_REPO"
+          fi
+          echo "Publicando na release $TAG do repositório $TARGET_REPO"
+          if ! gh release view "$TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --notes "Pacotes regionais gerados automaticamente na nuvem."
+          fi
+          gh release upload "$TAG" data-pipeline/out/release/* --repo "$TARGET_REPO" --clobber

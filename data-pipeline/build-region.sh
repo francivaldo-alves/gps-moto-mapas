@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Uso: build-region.sh <regionId> <pbfUrl> [minLon,minLat,maxLon,maxLat]
+# Gera out/<regionId>/{render.pmtiles,routing.tar,manifest.json}. Idempotente: pula o que já existe.
+# Para refazer um artefato, apague-o em out/<regionId>/.
+set -euo pipefail
+
+ID=${1:?uso: $0 <regionId> <pbfUrl> [bbox minLon,minLat,maxLon,maxLat]}
+URL=${2:?informe a URL do .osm.pbf}
+BBOX=${3:-}
+[[ $ID =~ ^[a-z0-9_-]+$ ]] || { echo "regionId inválido (use a-z 0-9 _ -)"; exit 1; }
+
+DIR=$(cd "$(dirname "$0")" && pwd)
+OUT=$DIR/out/$ID; CACHE=$DIR/cache; WORK=$DIR/work/$ID
+mkdir -p "$OUT" "$CACHE" "$WORK"
+
+VALHALLA=ghcr.io/valhalla/valhalla:latest
+PLANETILER=ghcr.io/onthegomap/planetiler:latest
+OSMIUM=stefda/osmium-tool:latest
+JAVA_MEM=${JAVA_MEM:--Xmx3g}   # WSL com 5 GB; aumente para regiões grandes
+
+# 1. Download do PBF (cache; o mtime vem do Last-Modified do Geofabrik)
+PBF=$CACHE/$(basename "$URL")
+if [[ -s $PBF ]]; then echo "[1/6] PBF já baixado: $PBF"
+else echo "[1/6] Baixando $URL"; curl -fL -R --retry 3 -o "$PBF.part" "$URL"; mv "$PBF.part" "$PBF"; fi
+OSM_DATE=$(date -u -r "$PBF" +%Y-%m-%dT%H:%M:%SZ)
+BBOX_JSON=null; [[ -z $BBOX ]] || BBOX_JSON="\"$BBOX\""
+
+# 2. Recorte opcional por bbox
+IN=$PBF
+if [[ -n $BBOX ]]; then
+  IN=$WORK/in.osm.pbf
+  if [[ -s $IN ]]; then echo "[2/6] Recorte já feito"
+  else echo "[2/6] Recortando bbox $BBOX"
+    docker run --rm --entrypoint osmium -v "$CACHE:/c" -v "$WORK:/w" "$OSMIUM" \
+      extract -b "$BBOX" --overwrite -o /w/in.osm.pbf "/c/$(basename "$PBF")"
+  fi
+else echo "[2/6] Sem bbox: usando PBF inteiro"; fi
+INDIR=$(dirname "$IN"); INFILE=$(basename "$IN")
+
+# 3. Render: Planetiler (OpenMapTiles). --download baixa lakes/natural earth/water polygons
+if [[ -s $OUT/render.pmtiles ]]; then echo "[3/6] render.pmtiles já existe"
+else echo "[3/6] Gerando render.pmtiles"
+  mkdir -p "$WORK/pt" "$WORK/pt-data"
+  docker run --rm -e JAVA_TOOL_OPTIONS="$JAVA_MEM" -v "$INDIR:/in" -v "$WORK/pt:/out" -v "$WORK/pt-data:/data" "$PLANETILER" \
+    --osm-path="/in/$INFILE" --download --force --output=/out/render.pmtiles --tmpdir=/data/tmp
+  mv "$WORK/pt/render.pmtiles" "$OUT/render.pmtiles"
+fi
+
+# 4. Roteamento: Valhalla -> tar único com índice (tile_extract)
+if [[ -s $OUT/routing.tar ]]; then echo "[4/6] routing.tar já existe"
+else echo "[4/6] Gerando routing.tar"
+  rm -rf "$WORK/v"; mkdir -p "$WORK/v"
+  docker run --rm --entrypoint bash -v "$INDIR:/in" -v "$WORK/v:/data" "$VALHALLA" -c "
+    set -e
+    valhalla_build_config --mjolnir-tile-dir /data/tiles --mjolnir-tile-extract /data/routing.tar > /data/config.json
+    valhalla_build_tiles -c /data/config.json /in/$INFILE
+    valhalla_build_extract -c /data/config.json -v"
+  mv "$WORK/v/routing.tar" "$OUT/routing.tar"
+  cp "$WORK/v/config.json" "$WORK/config.json"
+fi
+
+# 5. search.sqlite + cameras.sqlite (pyosmium em container python; idempotente)
+if [[ -s $OUT/search.sqlite && -s $OUT/cameras.sqlite ]]; then echo "[5/6] search/cameras j� existem"
+else echo "[5/6] Gerando search.sqlite e cameras.sqlite"
+  docker run --rm -v "$DIR:/d" -v "$INDIR:/in:ro" -v "$OUT:/o" python:3.12-slim bash -c "
+    (apt-get update -qq && apt-get install -y -qq libexpat1 >/dev/null; pip install -q --disable-pip-version-check --root-user-action=ignore osmium) && python /d/build-search-cameras.py /in/$INFILE /o $ID $OSM_DATE"
+fi
+
+# 6. Manifest
+echo "[6/6] Gerando manifest.json"
+file_json() { printf '{"name":"%s","size":%s,"sha256":"%s"}' "$1" "$(stat -c %s "$OUT/$1")" "$(sha256sum "$OUT/$1" | cut -d' ' -f1)"; }
+cat > "$OUT/manifest.json.tmp" <<J
+{
+  "regionId": "$ID",
+  "osmDate": "$OSM_DATE",
+  "source": "$URL",
+  "bbox": $BBOX_JSON,
+  "generatedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "files": [
+    $(file_json render.pmtiles),
+    $(file_json routing.tar),
+    $(file_json search.sqlite),
+    $(file_json cameras.sqlite)
+  ],
+  "attribution": "© OpenStreetMap contributors",
+  "license": "ODbL"
+}
+J
+mv "$OUT/manifest.json.tmp" "$OUT/manifest.json"
+rm -rf "$WORK/pt" "$WORK/pt-data" "$WORK/v"
+ls -l "$OUT"
+echo "Pronto: $OUT"
