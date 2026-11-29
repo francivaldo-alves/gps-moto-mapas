@@ -62,17 +62,15 @@ jobs:
           if not selected:
               raise SystemExit(f"Nenhuma região válida em: {raw}")
 
-          # Agrupa por source (sudeste, sul, centro-oeste, nordeste, norte) e divide lotes com até 5 regiões por máquina
+          # Agrupa 1 lote por source (sudeste, sul, centro-oeste, nordeste, norte) para baixar cada PBF do Geofabrik apenas 1 unica vez!
           by_source = {}
           for rid in selected:
               src = by_id[rid]["source"]
               by_source.setdefault(src, []).append(rid)
 
           batches = []
-          for src, rids in by_source.items():
-              for i in range(0, len(rids), 5):
-                  chunk = rids[i:i+5]
-                  batches.append({"name": f"{src}-{i//5 + 1}", "regions": " ".join(chunk)})
+          for idx, (src, rids) in enumerate(by_source.items()):
+              batches.append({"name": src, "delay": idx * 8, "regions": " ".join(rids)})
 
           out_json = json.dumps(batches)
           print("Lotes paralelos:", out_json)
@@ -86,6 +84,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         batch: ${{ fromJson(needs.plan.outputs.batches) }}
     steps:
@@ -101,6 +100,7 @@ jobs:
           JAVA_MEM: -Xmx5g
           RELEASE_TAG: ${{ needs.plan.outputs.tag }}
         run: |
+          sleep ${{ matrix.batch.delay }}
           cd data-pipeline
           chmod +x *.sh
           for ID in ${{ matrix.batch.regions }}; do

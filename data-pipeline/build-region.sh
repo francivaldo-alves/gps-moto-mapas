@@ -21,7 +21,13 @@ JAVA_MEM=${JAVA_MEM:--Xmx3g}   # WSL com 5 GB; aumente para regioes grandes
 # 1. Download do PBF (cache; o mtime vem do Last-Modified do Geofabrik)
 PBF=$CACHE/$(basename "$URL")
 if [[ -s $PBF ]]; then echo "[1/6] PBF ja baixado: $PBF"
-else echo "[1/6] Baixando $URL"; curl -fL -R --retry 3 -o "$PBF.part" "$URL"; mv "$PBF.part" "$PBF"; fi
+else
+  echo "[1/6] Baixando $URL"
+  curl -4 -fL -R --retry 8 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
+    -A "GPSMoto-MapBuilder/1.0 (+https://github.com/francivaldo-alves/gps-moto-mapas)" \
+    -o "$PBF.part" "$URL"
+  mv "$PBF.part" "$PBF"
+fi
 OSM_DATE=$(date -u -r "$PBF" +%Y-%m-%dT%H:%M:%SZ)
 BBOX_JSON=null; [[ -z $BBOX ]] || BBOX_JSON="\"$BBOX\""
 
