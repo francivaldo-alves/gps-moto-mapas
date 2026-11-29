@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
     inputs:
       regions:
-        description: 'IDs das regiões separados por espaço (ex: "vgp gsp sp-campinas rj" ou "--all")'
+        description: 'IDs das regiões separados por espaço (ex: "sp-campinas sp-vale-litoral rj" ou "--all")'
         required: true
-        default: 'vgp gsp sp-campinas sp-vale-litoral rj'
+        default: 'sp-campinas sp-vale-litoral sp-litoral-sul'
       release_tag:
-        description: 'Tag da Release no GitHub (ex: mapas-2026-11-29)'
+        description: 'Tag da Release no GitHub (vazio = reutiliza a última Release ou cria mapas-AAAA-MM-DD)'
         required: false
         default: ''
 
@@ -27,10 +27,31 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h
 
-      - name: Compilar regiões selecionadas
+      - name: Descobrir tag da Release alvo
+        id: rel
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          MAPAS_REPO: francivaldo-alves/gps-moto-mapas
+        run: |
+          TARGET_REPO="${{ github.repository }}"
+          if gh repo view "$MAPAS_REPO" >/dev/null 2>&1; then
+            TARGET_REPO="$MAPAS_REPO"
+          fi
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$TARGET_REPO" --json tagName -q .tagName 2>/dev/null || true)
+          fi
+          if [ -z "$TAG" ]; then
+            TAG="mapas-$(date -u +%Y-%m-%d)"
+          fi
+          echo "target_repo=$TARGET_REPO" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Release alvo: $TAG em $TARGET_REPO"
+
+      - name: Compilar regiões selecionadas e mesclar catalog.json
         env:
           JAVA_MEM: -Xmx5g
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ steps.rel.outputs.tag }}
         run: |
           cd data-pipeline
           chmod +x *.sh
@@ -39,17 +60,9 @@ jobs:
       - name: Publicar arquivos e catalog.json no GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
-          MAPAS_REPO: francivaldo-alves/gps-moto-mapas
+          TARGET_REPO: ${{ steps.rel.outputs.target_repo }}
+          TAG: ${{ steps.rel.outputs.tag }}
         run: |
-          TAG="${{ inputs.release_tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="mapas-$(date -u +%Y-%m-%d)"
-          fi
-          TARGET_REPO="${{ github.repository }}"
-          if gh repo view "$MAPAS_REPO" >/dev/null 2>&1; then
-            TARGET_REPO="$MAPAS_REPO"
-          fi
-          echo "Publicando na release $TAG do repositório $TARGET_REPO"
           if ! gh release view "$TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --notes "Pacotes regionais gerados automaticamente na nuvem."
           fi
