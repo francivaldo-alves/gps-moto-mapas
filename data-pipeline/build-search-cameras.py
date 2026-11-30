@@ -21,9 +21,26 @@ def num(v):
     m = re.fullmatch(r"\s*(\d+)\s*(km/h)?\s*", v or "")
     return int(m.group(1)) if m else None
 
+# Radar de trecho: relação type=enforcement + enforcement=average_speed com nós "from" e "to".
+# Passada só de relações (o pyosmium não decodifica nós nem ways nela); as coordenadas vêm na passada principal.
+class R(osmium.SimpleHandler):
+    def __init__(s):
+        super().__init__(); s.secs = []
+    def relation(s, r):
+        t = r.tags
+        if t.get("type") != "enforcement" or t.get("enforcement") != "average_speed": return
+        fr = [m.ref for m in r.members if m.type == "n" and m.role == "from"]
+        to = [m.ref for m in r.members if m.type == "n" and m.role == "to"]
+        if fr and to: s.secs.append((fr[0], to[0], num(t.get("maxspeed")), f"r{r.id}"))
+
+rel = R(); rel.apply_file(pbf)
+need = {n for f, t, _, _ in rel.secs for n in (f, t)}
+# Lombada e afins (só nós; traffic_calming em way fica de fora).
+BUMP = ("bump", "hump", "table", "cushion", "yes")
+
 class H(osmium.SimpleHandler):
     def __init__(s):
-        super().__init__(); s.places = []; s.streets = []; s.rows = []; s.cams = []
+        super().__init__(); s.places = []; s.streets = []; s.rows = []; s.cams = []; s.hz = []; s.loc = {}
     def _c(s, nodes):
         pts = [(n.lat, n.lon) for n in nodes if n.location.valid()]
         if not pts: return None
@@ -31,6 +48,9 @@ class H(osmium.SimpleHandler):
     def node(s, n):
         t = n.tags
         if not n.location.valid(): return
+        if n.id in need: s.loc[n.id] = (n.location.lat, n.location.lon)
+        hz = "bump" if t.get("traffic_calming") in BUMP else "level_crossing" if t.get("railway") == "level_crossing" else None
+        if hz: s.hz.append((n.location.lat, n.location.lon, hz, f"n{n.id}"))
         enf = t.get("enforcement")
         if t.get("highway") == "speed_camera" or enf in ("maxspeed", "traffic_signals", "average_speed"):
             if enf == "traffic_signals": k = "red_light"
@@ -61,7 +81,8 @@ class H(osmium.SimpleHandler):
         # Escritórios, prédios e helipontos com nome também ("Fundação Bradesco Núcleo Alphaville").
         if kind is None and (am or t.get("shop") or t.get("tourism") or t.get("office") or t.get("aeroway") or (name and t.get("building"))): kind = "poi"
         # Nomes alternativos e marca também acham o lugar: "Bajaj Butantã" -> "Carrera Butantã" (brand=Bajaj).
-        alt = "; ".join(v for v in (t.get("alt_name"), t.get("brand"), t.get("operator"), t.get("short_name"), t.get("old_name")) if v and v != name) or None
+        # Sem operator: costuma ser genérico (prefeitura, concessionária) e casaria com dezenas de POIs. dict: sem repetir.
+        alt = "; ".join(dict.fromkeys(v for v in (t.get("alt_name"), t.get("brand"), t.get("short_name"), t.get("old_name")) if v and v != name)) or None
         if name and kind:
             s.rows.append((ot, oid, kind, name, st, hn, t.get("addr:suburb"), t.get("addr:city"), t.get("addr:state"), t.get("addr:postcode"), lat, lon, alt))
         elif hn and st:
@@ -105,4 +126,18 @@ d.execute("CREATE VIRTUAL TABLE cameras_rtree USING rtree(id, min_lat, max_lat, 
 for la, lo, dr, ms, k, ref in h.cams:
     cur = d.execute("INSERT INTO cameras(lat,lon,direction_deg,maxspeed_kmh,kind,source,source_ref,verified,updated_at) VALUES (?,?,?,?,?,'osm',?,0,?)", (la, lo, dr, ms, k, ref, NOW))
     d.execute("INSERT INTO cameras_rtree VALUES (?,?,?,?,?)", (cur.lastrowid, la, la, lo, lo))
+d.execute("CREATE TABLE hazards (id INTEGER PRIMARY KEY, lat REAL NOT NULL, lon REAL NOT NULL, kind TEXT NOT NULL, source_ref TEXT)")
+d.execute("CREATE VIRTUAL TABLE hazards_rtree USING rtree(id, min_lat, max_lat, min_lon, max_lon)")
+for la, lo, k, ref in h.hz:
+    cur = d.execute("INSERT INTO hazards(lat,lon,kind,source_ref) VALUES (?,?,?,?)", (la, lo, k, ref))
+    d.execute("INSERT INTO hazards_rtree VALUES (?,?,?,?,?)", (cur.lastrowid, la, la, lo, lo))
+d.execute("""CREATE TABLE sections (id INTEGER PRIMARY KEY, from_lat REAL NOT NULL, from_lon REAL NOT NULL,
+  to_lat REAL NOT NULL, to_lon REAL NOT NULL, maxspeed_kmh INTEGER, source_ref TEXT)""")
+d.execute("CREATE VIRTUAL TABLE sections_rtree USING rtree(id, min_lat, max_lat, min_lon, max_lon)")  # ponto de início
+for f, t, ms, ref in rel.secs:
+    if f not in h.loc or t not in h.loc: continue  # nó fora do recorte da região
+    (fa, fo), (ta, to) = h.loc[f], h.loc[t]
+    cur = d.execute("INSERT INTO sections(from_lat,from_lon,to_lat,to_lon,maxspeed_kmh,source_ref) VALUES (?,?,?,?,?,?)", (fa, fo, ta, to, ms, ref))
+    d.execute("INSERT INTO sections_rtree VALUES (?,?,?,?,?)", (cur.lastrowid, fa, fa, fo, fo))
+print(f"hazards: {len(h.hz)}, sections: {len(rel.secs)}")
 d.commit(); d.execute("VACUUM"); d.close()
