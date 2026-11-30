@@ -11,13 +11,23 @@ on:
         description: 'Tag da Release no GitHub (vazio = reutiliza a última Release ou cria mapas-AAAA-MM-DD)'
         required: false
         default: ''
+  # Mensal: dia 2, 06:00 UTC = 03:00 em Brasília. Gera todas as regiões + Rotas Brasil + pedágios numa Release nova.
+  schedule:
+    - cron: '0 6 2 * *'
 
 permissions:
   contents: write
 
+# Execuções se enfileiram (nunca cancelam a que já está rodando).
+concurrency:
+  group: build-maps
+  cancel-in-progress: false
+
 jobs:
   plan:
     name: Planejar lotes paralelos
+    # O agendamento só vale no gps-moto-mapas (dono das Releases); a cópia no gps-moto não roda sozinha.
+    if: github.event_name != 'schedule' || github.repository == 'francivaldo-alves/gps-moto-mapas'
     runs-on: ubuntu-24.04
     outputs:
       batches: ${{ steps.plan.outputs.batches }}
@@ -37,6 +47,10 @@ jobs:
             TARGET_REPO="$MAPAS_REPO"
           fi
           TAG="${{ inputs.release_tag }}"
+          # Agendado: sempre Release nova do mês (não sobrescreve arquivos que alguém pode estar baixando).
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            TAG="mapas-$(date -u +%Y-%m)"
+          fi
           if [ -z "$TAG" ]; then
             TAG=$(gh release view --repo "$TARGET_REPO" --json tagName -q .tagName 2>/dev/null || true)
           fi
@@ -129,7 +143,8 @@ jobs:
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
           if ! gh release view "$TAG" --repo "$TARGET_REPO" >/dev/null 2>&1; then
-            gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --notes "Pacotes regionais do Brasil gerados automaticamente na nuvem." || true
+            # --latest=false: o app lê releases/latest/catalog.json; só vira "latest" depois do catálogo publicado.
+            gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --latest=false --notes "Pacotes regionais do Brasil gerados automaticamente na nuvem." || true
           fi
           mkdir -p manifests-out
           for ID in ${{ matrix.batch.regions }}; do
@@ -150,7 +165,8 @@ jobs:
   publish-catalog:
     name: Gerar e Publicar catalog.json Unificado
     needs: [plan, build-batch]
-    if: always() && needs.build-batch.result == 'success'
+    # Publica mesmo se algum lote falhar: a região que falhou mantém o pacote do mês anterior (URL absoluta).
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -161,6 +177,11 @@ jobs:
           path: all-manifests
           pattern: manifests-*
           merge-multiple: true
+
+      - name: Gerar tabela de pedágios (OSM, tarifa de moto)
+        # Overpass fora do ar não impede o catálogo: o app segue com a tabela que já tem.
+        continue-on-error: true
+        run: node data-pipeline/build-tolls.mjs tolls-br.json
 
       - name: Montar estrutura out/<id>/manifest.json e gerar catalog.json
         env:
@@ -186,6 +207,10 @@ jobs:
                   prev = json.loads(resp.read().decode("utf-8"))
                   for r in prev.get("regions", []):
                       if r.get("id"):
+                          # URL absoluta: se a região não for regerada agora, continua apontando para a Release antiga.
+                          for fi in r.get("files", []):
+                              if "://" not in fi["url"]:
+                                  fi["url"] = prev.get("baseUrl", "") + fi["url"]
                           existing_by_id[r["id"]] = r
           except Exception as e:
               print("Sem catalog anterior:", e)
@@ -223,6 +248,7 @@ jobs:
               "schemaVersion": 1,
               "release": tag,
               "baseUrl": base_url,
+              "tolls": "tolls-br.json" if os.path.exists("tolls-br.json") else None,
               "regions": catalog_regions,
           }
           with open("catalog.json", "w", encoding="utf-8") as f:
@@ -236,4 +262,18 @@ jobs:
           TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
           TAG: ${{ needs.plan.outputs.tag }}
         run: |
+          [ -s tolls-br.json ] && gh release upload "$TAG" tolls-br.json --repo "$TARGET_REPO" --clobber
           gh release upload "$TAG" catalog.json --repo "$TARGET_REPO" --clobber
+          gh release edit "$TAG" --repo "$TARGET_REPO" --latest
+
+      - name: Apagar Releases antigas sem uso (mantém as 3 mais novas)
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          TARGET_REPO: ${{ needs.plan.outputs.target_repo }}
+        run: |
+          # Release referenciada pelo catálogo (região que falhou e ficou com pacote antigo) nunca é apagada.
+          USED=$(python3 -c "import json,re;c=json.load(open('catalog.json'));print(' '.join({m.group(1) for r in c['regions'] for f in r['files'] for m in [re.search(r'/download/([^/]+)/',f['url'])] if m}))")
+          gh release list --repo "$TARGET_REPO" --limit 100 --json tagName,createdAt -q 'sort_by(.createdAt) | reverse | .[3:][] | .tagName' |
+          while read -r OLD; do
+            case " $USED " in *" $OLD "*) echo "Mantendo $OLD (em uso)";; *) gh release delete "$OLD" --repo "$TARGET_REPO" --yes --cleanup-tag;; esac
+          done
