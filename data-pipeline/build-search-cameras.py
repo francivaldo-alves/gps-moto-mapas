@@ -58,7 +58,8 @@ class H(osmium.SimpleHandler):
         hn, st = t.get("addr:housenumber"), t.get("addr:street")
         am = t.get("amenity"); name = t.get("name")
         kind = AMEN.get(am) or SHOP.get(t.get("shop")) or ("tourism" if t.get("tourism") in ("attraction", "museum", "viewpoint", "hotel", "hostel", "motel", "camp_site", "information") else None)
-        if kind is None and (am or t.get("shop") or t.get("tourism")): kind = "poi"
+        # Escritórios, prédios e helipontos com nome também ("Fundação Bradesco Núcleo Alphaville").
+        if kind is None and (am or t.get("shop") or t.get("tourism") or t.get("office") or t.get("aeroway") or (name and t.get("building"))): kind = "poi"
         if name and kind:
             s.rows.append((ot, oid, kind, name, st, hn, t.get("addr:suburb"), t.get("addr:city"), t.get("addr:state"), t.get("addr:postcode"), lat, lon))
         elif hn and st:
