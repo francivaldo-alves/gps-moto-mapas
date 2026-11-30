@@ -4,7 +4,8 @@
     "sul": "https://download.openstreetmap.fr/extracts/south-america/brazil/south-latest.osm.pbf",
     "centro-oeste": "https://download.openstreetmap.fr/extracts/south-america/brazil/central-west-latest.osm.pbf",
     "nordeste": "https://download.openstreetmap.fr/extracts/south-america/brazil/northeast-latest.osm.pbf",
-    "norte": "https://download.openstreetmap.fr/extracts/south-america/brazil/north-latest.osm.pbf"
+    "norte": "https://download.openstreetmap.fr/extracts/south-america/brazil/north-latest.osm.pbf",
+    "brasil": "https://download.geofabrik.de/south-america/brazil-latest.osm.pbf"
   },
   "regions": [
     {
@@ -240,6 +241,15 @@
       "source": "norte",
       "bbox": [-50.75, -13.50, -45.70, -5.15],
       "cities": ["Palmas", "Araguaína", "Gurupi", "Porto Nacional", "Paraíso do Tocantins", "Mateiros", "Ponte Alta do Tocantins"]
+    },
+    {
+      "id": "br",
+      "name": "Rotas Brasil (todo o país, só rotas)",
+      "macroRegion": "Brasil",
+      "source": "brasil",
+      "routingOnly": true,
+      "bbox": [-74.10, -33.80, -28.80, 5.30],
+      "cities": ["Rotas entre estados", "Viagem longa"]
     }
   ]
 }

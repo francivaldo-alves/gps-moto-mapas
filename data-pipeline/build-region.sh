@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Uso: build-region.sh <regionId> <pbfUrl> [minLon,minLat,maxLon,maxLat]
 # Gera out/<regionId>/{render.pmtiles,routing.tar,manifest.json}. Idempotente: pula o que ja existe.
+# ROUTING_ONLY=1: so routing.tar, dividido em partes < 2 GiB (limite por arquivo da Release do GitHub).
 # Para refazer um artefato, apague-o em out/<regionId>/.
 set -euo pipefail
 
@@ -17,6 +18,7 @@ VALHALLA=ghcr.io/valhalla/valhalla:latest
 PLANETILER=ghcr.io/onthegomap/planetiler:latest
 OSMIUM=stefda/osmium-tool:latest
 JAVA_MEM=${JAVA_MEM:--Xmx3g}   # WSL com 5 GB; aumente para regioes grandes
+ROUTING_ONLY=${ROUTING_ONLY:-0}
 
 # 1. Download do PBF (cache; o mtime vem do Last-Modified; tenta openstreetmap.fr e fallback geofabrik.de)
 PBF=$CACHE/$(basename "$URL")
@@ -52,7 +54,8 @@ else echo "[2/6] Sem bbox: usando PBF inteiro"; fi
 INDIR=$(dirname "$IN"); INFILE=$(basename "$IN")
 
 # 3. Render: Planetiler (OpenMapTiles). --download baixa lakes/natural earth/water polygons
-if [[ -s $OUT/render.pmtiles ]]; then echo "[3/6] render.pmtiles ja existe"
+if [[ $ROUTING_ONLY == 1 ]]; then echo "[3/6] ROUTING_ONLY: sem render"
+elif [[ -s $OUT/render.pmtiles ]]; then echo "[3/6] render.pmtiles ja existe"
 else echo "[3/6] Gerando render.pmtiles"
   mkdir -p "$WORK/pt" "$WORK/pt-data"
   docker run --rm -e JAVA_TOOL_OPTIONS="$JAVA_MEM" -v "$INDIR:/in" -v "$WORK/pt:/out" -v "$WORK/pt-data:/data" "$PLANETILER" \
@@ -62,7 +65,7 @@ else echo "[3/6] Gerando render.pmtiles"
 fi
 
 # 4. Roteamento: Valhalla -> tar unico com indice (tile_extract)
-if [[ -s $OUT/routing.tar ]]; then echo "[4/6] routing.tar ja existe"
+if [[ -s $OUT/routing.tar || -s $OUT/routing.tar.part00 ]]; then echo "[4/6] routing.tar ja existe"
 else echo "[4/6] Gerando routing.tar"
   sudo rm -rf "$WORK/v" 2>/dev/null || rm -rf "$WORK/v"; mkdir -p "$WORK/v"
   docker run --rm --entrypoint bash -v "$INDIR:/in" -v "$WORK/v:/data" "$VALHALLA" -c "
@@ -76,8 +79,14 @@ else echo "[4/6] Gerando routing.tar"
   cp "$WORK/v/config.json" "$WORK/config.json"
 fi
 
+if [[ $ROUTING_ONLY == 1 && -s $OUT/routing.tar ]]; then
+  split -b 1900M -d -a 2 "$OUT/routing.tar" "$OUT/routing.tar.part"
+  rm "$OUT/routing.tar"
+fi
+
 # 5. search.sqlite + cameras.sqlite (pyosmium em container python; idempotente)
-if [[ -s $OUT/search.sqlite && -s $OUT/cameras.sqlite ]]; then echo "[5/6] search/cameras ja existem"
+if [[ $ROUTING_ONLY == 1 ]]; then echo "[5/6] ROUTING_ONLY: sem search/cameras"
+elif [[ -s $OUT/search.sqlite && -s $OUT/cameras.sqlite ]]; then echo "[5/6] search/cameras ja existem"
 else echo "[5/6] Gerando search.sqlite e cameras.sqlite"
   docker run --rm -v "$DIR:/d" -v "$INDIR:/in:ro" -v "$OUT:/o" python:3.12-slim bash -c "
     (apt-get update -qq && apt-get install -y -qq libexpat1 >/dev/null; pip install -q --disable-pip-version-check --root-user-action=ignore osmium) && python /d/build-search-cameras.py /in/$INFILE /o $ID $OSM_DATE && chmod -R a+rwX /o"
@@ -93,11 +102,13 @@ cat > "$OUT/manifest.json.tmp" <<J
   "source": "$URL",
   "bbox": $BBOX_JSON,
   "generatedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+  "routingOnly": $([[ $ROUTING_ONLY == 1 ]] && echo true || echo false),
   "files": [
-    $(file_json render.pmtiles),
-    $(file_json routing.tar),
-    $(file_json search.sqlite),
-    $(file_json cameras.sqlite)
+    $(if [[ $ROUTING_ONLY == 1 ]]; then
+        for f in "$OUT"/routing.tar.part*; do file_json "$(basename "$f")"; echo; done | paste -sd, -
+      else
+        printf '%s,%s,%s,%s' "$(file_json render.pmtiles)" "$(file_json routing.tar)" "$(file_json search.sqlite)" "$(file_json cameras.sqlite)"
+      fi)
   ],
   "attribution": "OpenStreetMap contributors",
   "license": "ODbL"

@@ -93,6 +93,8 @@ jobs:
       - name: Liberar espaço em disco no runner
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          # Grafo do Brasil: PBF 2,1 GB + tiles Valhalla + tar + partes passam de 12 GB.
+          sudo docker image prune -af >/dev/null 2>&1 || true
           df -h
 
       - name: Compilar regiões do lote (${{ matrix.batch.regions }})
@@ -110,13 +112,13 @@ jobs:
               data = json.load(f)
           reg = next(r for r in data["regions"] if r["id"] == sys.argv[2])
           url = data["sources"][reg["source"]]
-          bbox = ",".join(str(x) for x in reg["bbox"])
-          print(f"{url}|{bbox}")
+          # Pacote só de rotas usa o PBF inteiro (sem recorte) e não gera render/busca/radares.
+          bbox = "" if reg.get("routingOnly") else ",".join(str(x) for x in reg["bbox"])
+          print(f"{url}|{bbox}|{1 if reg.get('routingOnly') else 0}")
           PY
             )
-            URL="${INFO%%|*}"
-            BBOX="${INFO##*|}"
-            ./build-region.sh "$ID" "$URL" "$BBOX"
+            IFS='|' read -r URL BBOX ROUTING_ONLY <<< "$INFO"
+            ROUTING_ONLY="$ROUTING_ONLY" ./build-region.sh "$ID" "$URL" "$BBOX"
             sudo rm -rf "work/$ID" || true
           done
 
@@ -132,7 +134,7 @@ jobs:
           mkdir -p manifests-out
           for ID in ${{ matrix.batch.regions }}; do
             cp "data-pipeline/out/$ID/manifest.json" "manifests-out/$ID.manifest.json"
-            for F in render.pmtiles routing.tar search.sqlite cameras.sqlite; do
+            for F in $(jq -r '.files[].name' "data-pipeline/out/$ID/manifest.json"); do
               cp "data-pipeline/out/$ID/$F" "data-pipeline/out/$ID/$ID.$F"
               gh release upload "$TAG" "data-pipeline/out/$ID/$ID.$F" --repo "$TARGET_REPO" --clobber
               rm -f "data-pipeline/out/$ID/$ID.$F"
@@ -201,6 +203,7 @@ jobs:
                   "osmDate": manifest.get("osmDate", "")[:10],
                   "bbox": meta.get("bbox", [0, 0, 0, 0]),
                   "cities": meta.get("cities", []),
+                  "routingOnly": bool(meta.get("routingOnly", False)),
                   "files": [
                       {
                           "name": fi["name"],
