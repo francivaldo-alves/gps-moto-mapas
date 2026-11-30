@@ -60,10 +60,12 @@ class H(osmium.SimpleHandler):
         kind = AMEN.get(am) or SHOP.get(t.get("shop")) or ("tourism" if t.get("tourism") in ("attraction", "museum", "viewpoint", "hotel", "hostel", "motel", "camp_site", "information") else None)
         # Escritórios, prédios e helipontos com nome também ("Fundação Bradesco Núcleo Alphaville").
         if kind is None and (am or t.get("shop") or t.get("tourism") or t.get("office") or t.get("aeroway") or (name and t.get("building"))): kind = "poi"
+        # Nomes alternativos e marca também acham o lugar: "Bajaj Butantã" -> "Carrera Butantã" (brand=Bajaj).
+        alt = "; ".join(v for v in (t.get("alt_name"), t.get("brand"), t.get("operator"), t.get("short_name"), t.get("old_name")) if v and v != name) or None
         if name and kind:
-            s.rows.append((ot, oid, kind, name, st, hn, t.get("addr:suburb"), t.get("addr:city"), t.get("addr:state"), t.get("addr:postcode"), lat, lon))
+            s.rows.append((ot, oid, kind, name, st, hn, t.get("addr:suburb"), t.get("addr:city"), t.get("addr:state"), t.get("addr:postcode"), lat, lon, alt))
         elif hn and st:
-            s.rows.append((ot, oid, "address", f"{st}, {hn}", st, hn, t.get("addr:suburb"), t.get("addr:city"), t.get("addr:state"), t.get("addr:postcode"), lat, lon))
+            s.rows.append((ot, oid, "address", f"{st}, {hn}", st, hn, t.get("addr:suburb"), t.get("addr:city"), t.get("addr:state"), t.get("addr:postcode"), lat, lon, None))
 
 h = H(); h.apply_file(pbf, locations=True, idx="flex_mem")
 towns = [p for p in h.places if p[6] in ("city", "town", "village", "hamlet")]
@@ -81,18 +83,18 @@ def fresh(path):
 # search
 d = fresh(os.path.join(out, "search.sqlite"))
 d.execute("""CREATE TABLE places (id INTEGER PRIMARY KEY, osm_type TEXT NOT NULL, osm_id INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL,
-  street TEXT, housenumber TEXT, suburb TEXT, city TEXT, state TEXT, postcode TEXT, lat REAL NOT NULL, lon REAL NOT NULL)""")
-d.execute("""CREATE VIRTUAL TABLE places_fts USING fts5(name, street, suburb, city, postcode,
+  street TEXT, housenumber TEXT, suburb TEXT, city TEXT, state TEXT, postcode TEXT, lat REAL NOT NULL, lon REAL NOT NULL, alt TEXT)""")
+d.execute("""CREATE VIRTUAL TABLE places_fts USING fts5(name, street, suburb, city, postcode, alt,
   content='places', content_rowid='id', tokenize='unicode61 remove_diacritics 2')""")
-I = "INSERT INTO places(osm_type,osm_id,kind,name,street,housenumber,suburb,city,state,postcode,lat,lon) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
-d.executemany(I, [(ot, i, k, n, None, None, None, None, None, None, la, lo) for k, ot, i, n, la, lo, _ in h.places])
+I = "INSERT INTO places(osm_type,osm_id,kind,name,street,housenumber,suburb,city,state,postcode,lat,lon,alt) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)"
+d.executemany(I, [(ot, i, k, n, None, None, None, None, None, None, la, lo, None) for k, ot, i, n, la, lo, _ in h.places])
 seen = set(); st_rows = []
 for name, la, lo, wid, ac in h.streets:
     city = ac or nearest(la, lo)
     if (name, city) in seen: continue
-    seen.add((name, city)); st_rows.append(("w", wid, "street", name, name, None, None, city, None, None, la, lo))
+    seen.add((name, city)); st_rows.append(("w", wid, "street", name, name, None, None, city, None, None, la, lo, None))
 d.executemany(I, st_rows)
-d.executemany(I, [(a, b, c, e, f, g, i, j, k, l, m, n) for a, b, c, e, f, g, i, j, k, l, m, n in h.rows])
+d.executemany(I, h.rows)
 d.execute("INSERT INTO places_fts(places_fts) VALUES('rebuild')"); d.commit(); d.execute("VACUUM"); d.close()
 
 # cameras
