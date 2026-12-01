@@ -85,7 +85,13 @@ if [[ $ROUTING_ONLY == 1 && -s $OUT/routing.tar ]]; then
 fi
 
 # 5. search.sqlite + cameras.sqlite (pyosmium em container python; idempotente)
-if [[ $ROUTING_ONLY == 1 ]]; then echo "[5/6] ROUTING_ONLY: sem search/cameras"
+if [[ $ROUTING_ONLY == 1 ]]; then
+  # Pacote do país: sem busca, mas com os radares do Brasil inteiro (o app baixa só este arquivo, para valer sem região).
+  if [[ -s $OUT/cameras.sqlite ]]; then echo "[5/6] ROUTING_ONLY: cameras ja existe"
+  else echo "[5/6] ROUTING_ONLY: so cameras.sqlite (radares do pais)"
+    docker run --rm -v "$DIR:/d" -v "$INDIR:/in:ro" -v "$OUT:/o" python:3.12-slim bash -c "
+      (apt-get update -qq && apt-get install -y -qq libexpat1 >/dev/null; pip install -q --disable-pip-version-check --root-user-action=ignore osmium) && python /d/build_cameras.py /in/$INFILE $OSM_DATE $ID=/o/cameras.sqlite && chmod -R a+rwX /o"
+  fi
 elif [[ -s $OUT/search.sqlite && -s $OUT/cameras.sqlite ]]; then echo "[5/6] search/cameras ja existem"
 else echo "[5/6] Gerando search.sqlite e cameras.sqlite"
   docker run --rm -v "$DIR:/d" -v "$INDIR:/in:ro" -v "$OUT:/o" python:3.12-slim bash -c "
@@ -105,7 +111,7 @@ cat > "$OUT/manifest.json.tmp" <<J
   "routingOnly": $([[ $ROUTING_ONLY == 1 ]] && echo true || echo false),
   "files": [
     $(if [[ $ROUTING_ONLY == 1 ]]; then
-        for f in "$OUT"/routing.tar.part*; do file_json "$(basename "$f")"; echo; done | paste -sd, -
+        { for f in "$OUT"/routing.tar.part*; do file_json "$(basename "$f")"; echo; done; file_json cameras.sqlite; echo; } | paste -sd, -
       else
         printf '%s,%s,%s,%s' "$(file_json render.pmtiles)" "$(file_json routing.tar)" "$(file_json search.sqlite)" "$(file_json cameras.sqlite)"
       fi)
