@@ -1,5 +1,5 @@
 """Gera search.sqlite e cameras.sqlite (este via build_cameras.py; docs/DATA_SCHEMAS.md). Uso: build-search-cameras.py in.pbf out_dir region_id osm_date"""
-import sys, os, re, math, sqlite3, datetime
+import sys, os, math, sqlite3
 import osmium
 import build_cameras
 

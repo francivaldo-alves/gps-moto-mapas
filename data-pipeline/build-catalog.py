@@ -127,6 +127,8 @@ for entry in sorted(os.listdir(OUT_DIR)):
         "state": meta.get("state"),
         "macroRegion": meta.get("macroRegion", "Brasil"),
         "osmDate": manifest.get("osmDate", "")[:10],
+        # Igual ao catálogo do workflow: sem isso o app trataria o pacote só de rotas ("br") como região de mapa.
+        "routingOnly": bool(manifest.get("routingOnly", meta.get("routingOnly", False))),
         "bbox": bbox,
         "cities": meta.get("cities", manifest.get("cities", [])),
         "files": files_out,
