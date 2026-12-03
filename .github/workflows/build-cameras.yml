@@ -1,0 +1,152 @@
+name: Atualizar Radares e Lombadas (Brasil)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag da Release alvo no GitHub (vazio = última Release publicada)'
+        required: false
+        default: ''
+  # Semanal: domingo às 06:00 UTC (03:00 em Brasília), só no repositório dono das Releases.
+  schedule:
+    - cron: '0 6 * * 0'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-cameras
+  cancel-in-progress: false
+
+jobs:
+  build-cameras:
+    name: Gerar br.cameras.sqlite e atualizar catálogo
+    if: github.event_name != 'schedule' || github.repository == 'francivaldo-alves/gps-moto-mapas'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Descobrir repositório e Release alvo
+        id: rel
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          MAPAS_REPO: francivaldo-alves/gps-moto-mapas
+        run: |
+          TARGET_REPO="${{ github.repository }}"
+          if gh repo view "$MAPAS_REPO" >/dev/null 2>&1; then
+            TARGET_REPO="$MAPAS_REPO"
+          fi
+          TAG="${{ inputs.release_tag }}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release view --repo "$TARGET_REPO" --json tagName -q .tagName 2>/dev/null || true)
+          fi
+          if [ -z "$TAG" ]; then
+            TAG="mapas-$(date -u +%Y-%m-%d)"
+            gh release create "$TAG" --repo "$TARGET_REPO" --title "Mapas Off-line ($TAG)" --notes "Pacote de radares e lombadas."
+          fi
+          echo "target_repo=$TARGET_REPO" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "Alvo: $TARGET_REPO @ $TAG"
+
+      - name: Instalar pyosmium
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libexpat1 >/dev/null
+          python3 -m pip install --break-system-packages -q --no-cache-dir osmium
+
+      - name: Baixar PBF do Brasil (OSM)
+        id: pbf
+        run: |
+          URL_PRIMARY="https://download.geofabrik.de/south-america/brazil-latest.osm.pbf"
+          URL_FALLBACK="https://download.openstreetmap.fr/extracts/south-america/brazil-latest.osm.pbf"
+          if ! curl -4 -fL -R --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 \
+            -A "GPSMoto-CameraBuilder/1.0 (+https://github.com/francivaldo-alves/gps-moto-mapas)" \
+            -o brazil-latest.osm.pbf "$URL_PRIMARY"; then
+            echo "Fallback para openstreetmap.fr..."
+            curl -4 -fL -R --retry 4 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
+              -A "GPSMoto-CameraBuilder/1.0" -o brazil-latest.osm.pbf "$URL_FALLBACK"
+          fi
+          OSM_DATE=$(date -u -r brazil-latest.osm.pbf +%Y-%m-%dT%H:%M:%SZ)
+          echo "osm_date=$OSM_DATE" >> "$GITHUB_OUTPUT"
+          ls -lh brazil-latest.osm.pbf
+
+      - name: Gerar br.cameras.sqlite (com filtro atualizado)
+        run: |
+          python3 data-pipeline/build_cameras.py brazil-latest.osm.pbf "${{ steps.pbf.outputs.osm_date }}" br=br.cameras.sqlite
+          ls -lh br.cameras.sqlite
+
+      - name: Atualizar catalog.json apenas com o novo br.cameras.sqlite
+        env:
+          TARGET_REPO: ${{ steps.rel.outputs.target_repo }}
+          TAG: ${{ steps.rel.outputs.tag }}
+          OSM_DATE: ${{ steps.pbf.outputs.osm_date }}
+        run: |
+          python3 - "$TARGET_REPO" "$TAG" "$OSM_DATE" <<'PY'
+          import hashlib, json, os, sys, urllib.request
+
+          repo, tag, osm_date = sys.argv[1:4]
+          cam_path = "br.cameras.sqlite"
+          size = os.path.getsize(cam_path)
+          h = hashlib.sha256()
+          with open(cam_path, "rb") as f:
+              for chunk in iter(lambda: f.read(1 << 20), b""):
+                  h.update(chunk)
+          sha256 = h.hexdigest()
+          cam_url = f"https://github.com/{repo}/releases/download/{tag}/br.cameras.sqlite"
+
+          cat_url = f"https://github.com/{repo}/releases/latest/download/catalog.json"
+          req = urllib.request.Request(cat_url, headers={"User-Agent": "GPSMoto-CameraBuilder/1.0"})
+          try:
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  catalog = json.loads(resp.read().decode("utf-8"))
+          except Exception as e:
+              print("Sem catalog anterior, criando mínimo:", e)
+              catalog = {
+                  "schemaVersion": 1,
+                  "release": tag,
+                  "baseUrl": f"https://github.com/{repo}/releases/download/{tag}/",
+                  "tolls": None,
+                  "regions": [],
+              }
+
+          prev_base = catalog.get("baseUrl", "")
+          br = None
+          for r in catalog.get("regions", []):
+              for fi in r.get("files", []):
+                  if "://" not in fi.get("url", "") and prev_base:
+                      fi["url"] = prev_base + fi["url"]
+              if r.get("id") == "br":
+                  br = r
+
+          cam_entry = {"name": "cameras.sqlite", "url": cam_url, "size": size, "sha256": sha256}
+          if br is None:
+              br = {
+                  "id": "br",
+                  "name": "Rotas Brasil",
+                  "state": None,
+                  "macroRegion": "Brasil",
+                  "osmDate": osm_date[:10],
+                  "bbox": [-73.99, -33.75, -34.79, 5.27],
+                  "cities": [],
+                  "routingOnly": True,
+                  "files": [cam_entry],
+              }
+              catalog.setdefault("regions", []).append(br)
+          else:
+              files = [fi for fi in br.get("files", []) if fi.get("name") != "cameras.sqlite"]
+              files.append(cam_entry)
+              br["files"] = files
+
+          with open("catalog.json", "w", encoding="utf-8") as f:
+              json.dump(catalog, f, ensure_ascii=False, indent=2)
+          print(f"catalog.json atualizado: br.cameras.sqlite = {size} bytes, sha256={sha256[:12]}...")
+          PY
+
+      - name: Publicar br.cameras.sqlite e catalog.json na Release
+        env:
+          GH_TOKEN: ${{ secrets.GH_PAT || secrets.GITHUB_TOKEN }}
+          TARGET_REPO: ${{ steps.rel.outputs.target_repo }}
+          TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          gh release upload "$TAG" br.cameras.sqlite catalog.json --repo "$TARGET_REPO" --clobber
+          echo "Publicado em https://github.com/$TARGET_REPO/releases/tag/$TAG"

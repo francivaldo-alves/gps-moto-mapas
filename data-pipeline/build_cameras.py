@@ -10,8 +10,10 @@ from osmium.filter import IdFilter, KeyFilter
 NOW = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 CARD = {"N": 0, "NNE": 22.5, "NE": 45, "ENE": 67.5, "E": 90, "ESE": 112.5, "SE": 135, "SSE": 157.5,
         "S": 180, "SSW": 202.5, "SW": 225, "WSW": 247.5, "W": 270, "WNW": 292.5, "NW": 315, "NNW": 337.5}
-# Lombada e afins (só nós; traffic_calming em way fica de fora).
-BUMP = ("bump", "hump", "table", "cushion", "yes")
+# Lombada e afins (só nós; traffic_calming=yes é genérico demais e gera falsos positivos).
+BUMP = ("bump", "hump", "table", "cushion")
+# Vias onde traffic_calming não deve gerar alerta de lombada para quem trafega em rodovia/via pública.
+SKIP_BUMP_HIGHWAY = ("motorway", "motorway_link", "service", "footway", "cycleway", "path", "pedestrian", "track", "steps")
 
 def direction(v):
     if not v: return None
@@ -47,12 +49,12 @@ def extract(pbf):
         if fr and to: secs.append((fr[0], to[0], num(t.get("maxspeed")), f"r{r.id}"))
     need = {n for f, t, _, _ in secs for n in (f, t)}
 
-    cams, hz, loc = {}, [], {}
+    cams, hz_nodes, loc = {}, {}, {}
     for n in osmium.FileProcessor(pbf, osmium.osm.NODE).with_filter(KeyFilter("highway", "enforcement", "traffic_calming", "railway")):
         if not n.location.valid(): continue
         t, la, lo = n.tags, n.location.lat, n.location.lon
         k = "bump" if t.get("traffic_calming") in BUMP else "level_crossing" if t.get("railway") == "level_crossing" else None
-        if k: hz.append((la, lo, k, f"n{n.id}"))
+        if k: hz_nodes[n.id] = (la, lo, k, f"n{n.id}")
         enf = t.get("enforcement")
         if t.get("highway") == "speed_camera" or enf in ("maxspeed", "traffic_signals", "average_speed"):
             kind = "red_light" if enf == "traffic_signals" else "section" if enf == "average_speed" else "fixed_speed"
@@ -64,15 +66,20 @@ def extract(pbf):
 
     # Radar sobre via de mão única: o sentido vem da via (o OSM quase nunca traz direction). Sem isso a pista
     # contrária de rodovia duplicada, a ~20 m, avisava. Vale mais que o direction do nó, de semântica ambígua.
+    # Também filtra lombadas (bump) para manter só as que pertencem a vias transitáveis (exclui service, estacionamento, motorway).
     nb = {}
-    if cams:
+    valid_bumps = set()
+    if cams or hz_nodes:
         for w in osmium.FileProcessor(pbf, osmium.osm.WAY).with_filter(KeyFilter("highway")):
+            hw = w.tags.get("highway")
             ow = oneway(w.tags)
-            if not ow: continue
             refs = [nd.ref for nd in w.nodes]
             for i, r in enumerate(refs):
-                if r in cams and len(refs) > 1:
+                if ow and r in cams and len(refs) > 1:
                     nb[r] = (refs[max(i - 1, 0)], refs[min(i + 1, len(refs) - 1)], ow)
+                if r in hz_nodes and hz_nodes[r][2] == "bump" and hw not in SKIP_BUMP_HIGHWAY:
+                    valid_bumps.add(r)
+    hz = [v for nid, v in hz_nodes.items() if v[2] != "bump" or nid in valid_bumps]
     if nb:
         want = {x for a, b, _ in nb.values() for x in (a, b)}
         pos = {n.id: (n.location.lat, n.location.lon) for n in osmium.FileProcessor(pbf, osmium.osm.NODE).with_filter(IdFilter(want)) if n.location.valid()}
