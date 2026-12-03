@@ -28,10 +28,17 @@ else
   if ! curl -4 -fL -R --retry 4 --retry-all-errors --retry-delay 5 --connect-timeout 20 \
     -A "GPSMoto-MapBuilder/1.0 (+https://github.com/francivaldo-alves/gps-moto-mapas)" \
     -o "$PBF.part" "$URL"; then
-    ALT_URL=$(echo "$URL" | sed -e 's|download.openstreetmap.fr/extracts|download.geofabrik.de|' \
-      -e 's|southeast-latest|sudeste-latest|' -e 's|south-latest|sul-latest|' \
-      -e 's|central-west-latest|centro-oeste-latest|' -e 's|northeast-latest|nordeste-latest|' \
-      -e 's|north-latest|norte-latest|')
+    if [[ "$URL" == *"download.openstreetmap.fr"* ]]; then
+      ALT_URL=$(echo "$URL" | sed -e 's|download.openstreetmap.fr/extracts|download.geofabrik.de|' \
+        -e 's|southeast-latest|sudeste-latest|' -e 's|south-latest|sul-latest|' \
+        -e 's|central-west-latest|centro-oeste-latest|' -e 's|northeast-latest|nordeste-latest|' \
+        -e 's|north-latest|norte-latest|')
+    else
+      ALT_URL=$(echo "$URL" | sed -e 's|download.geofabrik.de|download.openstreetmap.fr/extracts|' \
+        -e 's|sudeste-latest|southeast-latest|' -e 's|sul-latest|south-latest|' \
+        -e 's|centro-oeste-latest|central-west-latest|' -e 's|nordeste-latest|northeast-latest|' \
+        -e 's|norte-latest|north-latest|')
+    fi
     echo "[1/6] Tentando mirror alternativo: $ALT_URL"
     curl -4 -fL -R --retry 5 --retry-all-errors --retry-delay 10 --connect-timeout 30 \
       -A "GPSMoto-MapBuilder/1.0" -o "$PBF.part" "$ALT_URL"
